@@ -254,6 +254,38 @@ def test_wait_window_reports_the_event_time_not_the_time_of_the_query(tmp_path):
     assert d.wait_window("nothing", 0.1) is False and d.event_us is None
 
 
+class _ScreenSession(_WatchSession):
+    """Watch session in a 1400x900 screen with the window placed at 0,0 (420x807, or covering the screen)."""
+
+    def __init__(self, t_us, size=(420.0, 807.0)):
+        super().__init__(t_us)
+        self.screen, self.size = (1400, 900), size
+
+    def windows(self):
+        return [{"caption": "Demo", "resource_class": "org.example.demo", "kind": "normal",
+                 "rect": (0.0, 0.0, *self.size), "surface": (0.0, 0.0)}]
+
+
+def test_wait_window_moves_the_pointer_off_the_window_once(tmp_path):
+    """KWin's pointer starts in the middle of the screen, inside the freshly mapped window: after the first
+    placement it goes to a corner off the window, so no view stays hovered (Android runs have no pointer)."""
+    from atl_doctor.capture import Capture, now_us
+    from atl_doctor.steps import AtlDriver
+
+    seen = now_us()[0] + 5_000_000
+    d = AtlDriver(Capture.create(tmp_path / "c", "atl"), _ScreenSession(seen), tmp_path / "fifo", tmp_path / "st",
+                  has_tree=False, frames=False)
+    sent = []
+    d._send = sent.append
+    assert d.wait_window("org.example.demo", 5) and d.wait_window("org.example.demo", 5)
+    assert sent == ["move 1399 899"]
+
+    d = AtlDriver(Capture.create(tmp_path / "c2", "atl"), _ScreenSession(seen, (1400.0, 900.0)), tmp_path / "fifo",
+                  tmp_path / "st", has_tree=False, frames=False)
+    d._send = sent.append
+    assert d.wait_window("org.example.demo", 5) and sent == ["move 1399 899"]   # no free corner: left alone
+
+
 def test_wait_window_ignores_events_from_before_the_step(tmp_path):
     """A dialog that came and went (repeat N { ... wait-window ... }) must not count as there."""
     from atl_doctor.capture import Capture, now_us

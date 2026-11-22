@@ -512,6 +512,7 @@ class AtlDriver:
         self._n_tree = 0
         self._warned_idle = False
         self.event_us: int | None = None  # when the window of the last wait-window appeared (CLOCK_BOOTTIME)
+        self._pointer_off = False  # the pointer was moved off the window after its first placement
 
     # --- input helper
     def _send(self, line: str) -> None:
@@ -744,9 +745,26 @@ class AtlDriver:
             first = False
             if hit is not None:
                 self.session.place_window_at_origin()
+                if not self._pointer_off:
+                    self._pointer_off = True
+                    self._move_pointer_off_window()
                 return True
             time.sleep(WINDOW_POLL_S)
         return False
+
+    def _move_pointer_off_window(self) -> None:
+        """KWin starts with the pointer in the middle of the screen, where it first maps the window; moved to 0,0,
+        the window is not told that the pointer left, and the view that was under it stays hovered in the screenshots.
+        The Android runs have no pointer: move it to the screen's bottom right corner, off the window."""
+        screen = getattr(self.session, "screen", None)
+        w = self._main_window()
+        if screen is None or w is None:
+            return
+        x, y, width, height = w["rect"]
+        px, py = screen[0] - 1, screen[1] - 1
+        if x <= px < x + width and y <= py < y + height:
+            return  # the window covers the corner
+        self._send(f"move {px} {py}")
 
     def wait_popup(self, timeout_s: float) -> bool:
         """Wait until a fresh view tree has a window besides the activity's (popup, menu, dialog); the trees

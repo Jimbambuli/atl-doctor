@@ -154,6 +154,7 @@ class HeadlessSession:
         return self.run_dir / "kwin.log"
 
     def start(self, width: int = 1400, height: int = 900) -> None:
+        self.screen = (width, height)
         cfg = self.run_dir / "cfg"
         cfg.mkdir(parents=True, exist_ok=True)
         os.chmod(self.run_dir, 0o700)

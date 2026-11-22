@@ -24,6 +24,10 @@ APP_WIDTH, APP_HEIGHT = 1333, 800
 START_TIMEOUT_S = 20.0
 SCRIPT_WAIT_S = 0.5
 SOCKET_PATH_MAX = 100
+# the longest socket that programs of the session create in XDG_RUNTIME_DIR: `flatpak run` (and the Flatpak portal's
+# sandboxed spawns) puts its D-Bus proxy there (flatpak-run-dbus.c create_proxy_socket); a longer path is cut off at
+# 107 bytes when the proxy binds it, and bwrap then misses the socket
+RUNTIME_SOCKET = ".dbus-proxy/session-bus-proxy-XXXXXX"
 _TAG = "ATLDOC"
 # the distribution's session bus configuration; the private bus takes it and listens in the runtime directory too
 SESSION_CONFS = (Path("/usr/share/dbus-1/session.conf"), Path("/etc/dbus-1/session.conf"))
@@ -125,7 +129,8 @@ class HeadlessSession:
         self._link = None
         self.run_dir = Path(run_dir)
         self.socket = f"wayland-atl-doctor-{os.getpid()}"
-        if len(str(self.run_dir.resolve() / self.socket)) > SOCKET_PATH_MAX:
+        longest = max(self.socket, RUNTIME_SOCKET, key=len)
+        if len(str(self.run_dir.resolve() / longest)) > SOCKET_PATH_MAX:
             # a Unix socket path has at most 107 bytes: run the session in a short temporary directory
             # and leave a link to it in the capture
             self._link = self.run_dir

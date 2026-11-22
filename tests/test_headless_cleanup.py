@@ -133,3 +133,15 @@ def test_stop_unmounts_a_portal_left_in_the_capture(tmp_path, monkeypatch):
     monkeypatch.setattr(headless.subprocess, "run", run)
     s.stop()
     assert calls == [["fusermount3", "-u", str(s.run_dir / "doc")]]
+
+
+def test_a_capture_path_too_long_for_the_dbus_proxy_socket_runs_in_a_short_directory(tmp_path, monkeypatch):
+    """The Wayland socket fits, but `flatpak run`'s D-Bus proxy socket in XDG_RUNTIME_DIR would be cut off
+    (WeeWX: bwrap missed .dbus-proxy/session-bus-proxy-XXXXXX, WebKit aborted)."""
+    monkeypatch.setattr(headless.tempfile, "mkdtemp", lambda prefix: str(tmp_path / "tmp-session"))
+    (tmp_path / "tmp-session").mkdir()
+    run = tmp_path / "capture-run"
+    wayland = len(str(run.resolve() / f"wayland-atl-doctor-{os.getpid()}"))
+    monkeypatch.setattr(headless, "SOCKET_PATH_MAX", wayland)  # the Wayland socket just fits
+    s = headless.HeadlessSession(run)
+    assert s.run_dir == tmp_path / "tmp-session" and run.is_symlink()

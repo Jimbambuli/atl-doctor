@@ -22,6 +22,15 @@ def _no_network_for_aosp(tmp_path_factory, monkeypatch):
     monkeypatch.setenv("ATL_DOCTOR_AOSP_URL", "/nonexistent/aosp-mirror")
 
 
+@pytest.fixture(autouse=True)
+def _session_in_the_capture(monkeypatch):
+    """A test's session runs in its capture directory however long tmp_path is; the tests of the short temporary
+    directory set SOCKET_PATH_MAX themselves."""
+    from atl_doctor import headless
+
+    monkeypatch.setattr(headless, "SOCKET_PATH_MAX", 4096)
+
+
 @pytest.fixture
 def assert_golden():
     return _assert_golden

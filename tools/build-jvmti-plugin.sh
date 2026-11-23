@@ -28,7 +28,7 @@ n=$(wc -l < $O/cmds.txt)
 [ "$n" -gt 0 ] || { echo "build-jvmti-plugin.sh: no compile commands from make -n in $A (not an art_standalone tree?)" >&2; exit 1; }
 echo "$n sources" >&2
 xargs -P "${J:-2}" -I{} sh -c '{}' < $O/cmds.txt
-g++ -shared -Wl,-soname,libopenjdkjvmti.so -m64 -Wl,-z,noexecstack -Wl,-z,relro -Wl,-z,now $O/*.o \
+g++ -shared -Wl,-soname,libopenjdkjvmti.so -Wl,-z,noexecstack -Wl,-z,relro -Wl,-z,now $O/*.o \
   -L"$P/$L/art" -Wl,-rpath,"$P/$L/art" -lart -lart-compiler -lart-dexlayout -ldexfile -lartbase -lbase \
   -o $O/libopenjdkjvmti.so
 echo "$A/$O/libopenjdkjvmti.so"

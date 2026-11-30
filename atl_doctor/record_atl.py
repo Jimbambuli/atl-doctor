@@ -93,7 +93,9 @@ def build_command(opts: RecordOptions, cap: Capture, plugin: Path | None, agent:
         if plugin and agent:
             cmd += ["-X", f"-agentpath:{agent}={agent_opts.replace(',', f',late={plugin},latesec=3,', 1)}"]
     lib = lib_dir(opts.prefix) if opts.prefix else None
-    env = {"LD_LIBRARY_PATH": f"{lib}:{lib}/art"} if lib else {}
+    # keep the caller's library path behind ATL's own (an AppImage bundles libraries such as ICU there)
+    env = {"LD_LIBRARY_PATH": ":".join(filter(None, [f"{lib}:{lib}/art", os.environ.get("LD_LIBRARY_PATH")]))} \
+        if lib else {}
     if opts.light:
         env["ATL_STUB_HITS"] = f"{c}/{STUB_HITS}"
     if viewdump_expected(opts):

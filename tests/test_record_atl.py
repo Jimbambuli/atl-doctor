@@ -151,7 +151,8 @@ def test_sigint_ends_recording_cleanly(tmp_prefix, apk, tmp_path):
     assert "fake atl: SIGTERM" in (c / "atl.log").read_text()
 
 
-def test_build_command_contains_trace_and_agent(tmp_path):
+def test_build_command_contains_trace_and_agent(tmp_path, monkeypatch):
+    monkeypatch.delenv("LD_LIBRARY_PATH", raising=False)
     cap = Capture.create(tmp_path / "c", "atl")
     opts = RecordOptions(apk=Path("/x/app.apk"), out=None, prefix=Path("/p"), atl_src=None, agent=None,
                          atl_args=["--sdk-int", "34"])
@@ -166,6 +167,14 @@ def test_build_command_contains_trace_and_agent(tmp_path):
     assert not any(a.startswith("-agentpath") for a in cmd)
     cmd, _ = build_command(opts, cap, None, None, trace=False)
     assert cmd == ["/p/bin/android-translation-layer", "/x/app.apk", "--sdk-int", "34"]
+
+
+def test_build_command_keeps_callers_library_path(tmp_path, monkeypatch):
+    # an AppImage puts its bundled libraries (ICU …) on LD_LIBRARY_PATH; ATL's own folders go in front
+    monkeypatch.setenv("LD_LIBRARY_PATH", "/appimage/usr/lib")
+    opts = RecordOptions(apk=Path("/x/app.apk"), out=None, prefix=Path("/p"), atl_src=None, agent=None, atl_args=[])
+    _, env = build_command(opts, Capture.create(tmp_path / "c", "atl"), None, None, trace=False)
+    assert env["LD_LIBRARY_PATH"] == "/p/lib64:/p/lib64/art:/appimage/usr/lib"
 
 
 def test_default_out_dir():

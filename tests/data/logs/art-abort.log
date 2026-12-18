@@ -1,0 +1,4 @@
+A/android-translation-layer(  729): runtime.cc:1158] Check failed: sysconf(_SC_PAGESIZE) == kPageSize (sysconf(_SC_PAGESIZE)=16384, kPageSize=4096) 
+ A/android-translation-layer(  729): scoped_thread_state_change-inl.h:63] Check failed: shutting_down 
+ A/android-translation-layer(  729): scoped_thread_state_change-inl.h:63] Check failed: shutting_down 
+Fatal signal 11 (SIGSEGV), code 1 (SEGV_MAPERR)

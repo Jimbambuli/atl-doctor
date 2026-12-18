@@ -40,6 +40,9 @@ _NO_FIELD = re.compile(r"NoSuchFieldError: No (?:static |instance )?field (\w+) 
 _NO_CLASS = re.compile(r"NoClassDefFoundError: Failed resolution of: L([\w/$]+);")
 _NO_NATIVE = re.compile(r"UnsatisfiedLinkError: No implementation found for \S+ ([\w.$]+)\.(\w+)\(")
 _SIGNAL = re.compile(r"Fatal signal (\d+) \((SIG[A-Z]+)\)")
+# ART's fatal log lines (LOG(FATAL), failed CHECKs: priority A), e.g.
+# "A/android-translation-layer(  729): runtime.cc:1158] Check failed: ..."; the first one says why the runtime aborted
+_ABORT = re.compile(r"^\s*A/[^(]+\(\s*\d+\):\s?(?:[\w.+-]+:\d+\]\s*)?(.*\S)")
 _EXIT = re.compile(r"System\.exit\((-?\d+)\)")
 _STUB_WORDS = ("stub", "not implemented", "unimplemented")
 # agent output (agent.tsv lines) that a launcher appended to its log, one line each after this prefix
@@ -72,6 +75,7 @@ def parse_log_text(text: str, phase_index: int, phase: str, side: str = "atl") -
 
     pending: tuple[str, str, bool, int] | None = None  # type, message, uncaught, line
     fatal_seen_at = -10
+    abort_seen = False
     agent: list[str] = []
     for n, line in enumerate(_ANSI.sub("", text).splitlines(), 1):
         if line.startswith(AGENT_PREFIX):
@@ -130,6 +134,10 @@ def parse_log_text(text: str, phase_index: int, phase: str, side: str = "atl") -
             add_missing(f"{cls}#{name}", f"missing native method {cls}#{name}", cls, name, n, native=True)
             handled = True
 
+        mm = None if abort_seen else _ABORT.match(line)
+        if mm:
+            abort_seen = True
+            add_crash(f"abort:{normalize_text(mm.group(1))}", f"runtime abort: {mm.group(1)}", n)
         mm = _SIGNAL.search(body)
         if mm:
             add_crash(f"signal:{mm.group(2)}", f"fatal signal {mm.group(2)}", n)

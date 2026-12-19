@@ -124,3 +124,14 @@ def test_first_art_abort_message_is_a_crash():
     assert len(aborts) == 1
     assert aborts[0].title.startswith("runtime abort: Check failed: sysconf(_SC_PAGESIZE) == kPageSize")
     assert "crash:signal:SIGSEGV" in {f.id for f in crashes}
+
+
+def test_jni_lookup_failure_is_a_missing_native_method(tmp_path):
+    log = tmp_path / "jni.log"
+    log.write_text('E/art(  7): no non-static method "Landroid/os/MessageQueue;.next()Landroid/os/Message;"\n'
+                   'E/art(  7): no static method "Landroid/graphics/Matrix;.native_mapRadius(JF)F"\n')
+    ids = by_id(parse_logs([log]))
+    f = ids["missing:android.os.MessageQueue#next"]
+    assert f.klass is Klass.MISSING and f.details["native"] is True
+    assert f.title == "missing native method android.os.MessageQueue#next"
+    assert "missing:android.graphics.Matrix#native_mapRadius" in ids

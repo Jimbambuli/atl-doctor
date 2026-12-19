@@ -39,6 +39,8 @@ _NO_METHOD = re.compile(
 _NO_FIELD = re.compile(r"NoSuchFieldError: No (?:static |instance )?field (\w+) of type \S+ in class L([\w/$]+);")
 _NO_CLASS = re.compile(r"NoClassDefFoundError: Failed resolution of: L([\w/$]+);")
 _NO_NATIVE = re.compile(r"UnsatisfiedLinkError: No implementation found for \S+ ([\w.$]+)\.(\w+)\(")
+# ART's RegisterNatives/JNI lookup: 'no non-static method "Landroid/os/MessageQueue;.next()Landroid/os/Message;"'
+_JNI_NO_METHOD = re.compile(r'\bno (?:non-)?static method "L([\w/$]+);\.([\w<>$]+)(\([^"]*)"')
 _SIGNAL = re.compile(r"Fatal signal (\d+) \((SIG[A-Z]+)\)")
 # ART's fatal log lines (LOG(FATAL), failed CHECKs: priority A), e.g.
 # "A/android-translation-layer(  729): runtime.cc:1158] Check failed: ..."; the first one says why the runtime aborted
@@ -132,6 +134,12 @@ def parse_log_text(text: str, phase_index: int, phase: str, side: str = "atl") -
         if mm:
             cls, name = mm.group(1), mm.group(2)
             add_missing(f"{cls}#{name}", f"missing native method {cls}#{name}", cls, name, n, native=True)
+            handled = True
+
+        mm = _JNI_NO_METHOD.search(body)
+        if mm:
+            cls = _dotted(mm.group(1))
+            add_missing(f"{cls}#{mm.group(2)}", f"missing native method {cls}#{mm.group(2)}", cls, mm.group(2), n, native=True)
             handled = True
 
         mm = None if abort_seen else _ABORT.match(line)

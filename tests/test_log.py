@@ -114,3 +114,13 @@ def test_build_log_report(tmp_path):
     assert r.mode == "log" and r.phases == ["run"]
     assert r.environment["package"] == "org.example.demo" and r.environment["agent"] == "SetBreakpoint failed for X"
     assert "IllegalStateException: boom" in render_text(r)
+
+
+def test_first_art_abort_message_is_a_crash():
+    # a failed CHECK at start, then recursive aborts until the stack overflows: the first message is the cause
+    r = parse_logs([DATA / "art-abort.log"])
+    crashes = [f for f in r.findings if f.klass is Klass.CRASH]
+    aborts = [f for f in crashes if f.id.startswith("crash:abort:")]
+    assert len(aborts) == 1
+    assert aborts[0].title.startswith("runtime abort: Check failed: sysconf(_SC_PAGESIZE) == kPageSize")
+    assert "crash:signal:SIGSEGV" in {f.id for f in crashes}

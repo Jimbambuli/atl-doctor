@@ -72,6 +72,11 @@ def finding_lines(f: Finding) -> list[str]:
             lines.append("    last exceptions before it:")
             lines += [f"      {x['type']} on {x['thread']}, {'uncaught' if x['uncaught'] else 'caught'}"
                       f"{', first app frame ' + x['app_frame'] if x['app_frame'] else ''}" for x in d["recent_exceptions"]]
+        x = d.get("last_exception")
+        if x:
+            lines.append(f"    last exception seen: {'uncaught ' if x['uncaught'] else 'caught '}{x['type']}"
+                         + (f": {x['message']}" if x["message"] else "")
+                         + (f", first app frame {x['app_frame']}" if x["app_frame"] else ""))
         if d.get("process_exit_status") is not None or d.get("process_signal"):
             lines.append("    process: " + ", ".join(
                 x for x in (f"exit {d['process_exit_status']}" if d.get("process_exit_status") is not None else "",

@@ -73,3 +73,18 @@ def test_report_text_json_html_golden(tmp_path, capsys, assert_golden):
     out = tmp_path / "r.html"
     assert main(["report", "-f", "html", "-o", str(out), str(cap)]) == 0
     assert "System.exit(10) called from org.example.demo.Quit.now" in out.read_text()
+
+
+def test_no_exit_call_names_the_last_uncaught_exception():
+    ev = parse_agent_lines([
+        "I\t1\t1\texit hooks 3",
+        "E\t10\t1\tjava.lang.IllegalStateException\tlate\torg.example.A.b\tB:java.lang.Foo.x|org.example.A.b",
+        "E\t20\t2\tjava.lang.UnsatisfiedLinkError\tno lib\tUNCAUGHT\tB:java.lang.Runtime.load|org.example.Native.<clinit>",
+        "E\t30\t1\tjava.lang.NullPointerException\tx\torg.example.A.c\torg.example.A.c"])
+    (f,) = exit_findings(ev, 134, "SIGABRT", MARKS, "atl")
+    x = f.details["last_exception"]
+    assert x["type"] == "java.lang.UnsatisfiedLinkError" and x["uncaught"] and x["app_frame"] == "org.example.Native.<clinit>"
+    from atl_doctor.report import finding_lines
+    assert any("last exception seen: uncaught java.lang.UnsatisfiedLinkError: no lib" in ln for ln in finding_lines(f))
+    (g,) = exit_findings(parse_agent_lines(["I\t1\t1\texit hooks 3"]), 0, None, MARKS, "atl")
+    assert "last_exception" not in g.details

@@ -101,6 +101,21 @@ def _exit_hooks(events: list[AgentEvent]) -> int | None:
     return n[-1] if n else None
 
 
+def last_exception(events: list[AgentEvent]) -> dict | None:
+    """The last uncaught exception the agent saw (else the last caught one): the likely reason for an exit
+    that no System.exit call explains."""
+    es = [e for e in events if e.tag == "E"]
+    es = [e for e in es if e.fields[2] == "UNCAUGHT"] or es
+    if not es:
+        return None
+    e = es[-1]
+    typ, msg, catcher, frames = e.fields
+    stack = [_frame(f) for f in frames.split("|") if f]
+    return {"type": typ, "message": msg, "tid": e.tid, "t_us": e.t_us, "uncaught": catcher == "UNCAUGHT",
+            "catcher": "" if catcher == "UNCAUGHT" else _frame(catcher), "stack": stack,
+            "app_frame": next((f for f in stack if not is_platform_frame(f)), "")}
+
+
 def exit_findings(events: list[AgentEvent], status: int | None, signal: str | None, marks: list[Mark], side: str) -> list[Finding]:
     """Why did the process end: the first System.exit/Runtime.exit/Runtime.halt call the agent saw (X lines, with
     the last exceptions before it, R lines), else the statement that none was seen."""
@@ -114,6 +129,9 @@ def exit_findings(events: list[AgentEvent], status: int | None, signal: str | No
         if hooks != EXIT_HOOKS:
             title += f" (agent exit hooks: {'not reported' if hooks is None else f'{hooks} of {EXIT_HOOKS}'})"
         klass = Klass.CRASH if (signal or status) else Klass.OTHER
+        last_exc = last_exception(events)
+        if last_exc:
+            end["last_exception"] = last_exc
         return [Finding("exit", "cause:none", klass, title,
                         "The process ended in another way (native exit, signal, crash of the runtime); see the crash findings "
                         "and the log." if klass is Klass.CRASH else "", where, end)]

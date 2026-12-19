@@ -1,3 +1,8 @@
+Run
+  outcome: crashed (uncaught exception)
+  first crash finding: fatal signal SIGSEGV
+  frames drawn: 0 (the app never drew)
+
 Environment
   mode: record
   phases: start, Import
@@ -28,3 +33,4 @@ Crashes
 
 Exit cause
   df514dc0    0  Ended without a System.exit/Runtime.exit call being seen (agent exit hooks: not reported)  [1x, first: Import]
+      last exception seen: uncaught java.lang.IllegalStateException: bad state 7, first app frame org.example.demo.ImportTask$$ExternalSyntheticN.run

@@ -137,6 +137,39 @@ def _noise_lines(android: list[Finding], harmless: list[Finding]) -> list[str]:
     return lines
 
 
+def run_summary(findings: list[Finding], status: int | None, signal: str | None, finished: bool,
+                frames: int | None) -> dict:
+    """One-glance result of a recorded run: how it ended, the first reason, frames the app drew."""
+    crashes = [f for f in rank(findings) if f.klass is Klass.CRASH and f.kind in ("crash", "exit")]
+    reason = crashes[0].title if crashes else ""
+    if signal:
+        outcome = f"crashed (fatal signal {signal})"
+    elif any(f.kind == "crash" and f.key.startswith("uncaught:") for f in crashes):
+        outcome = "crashed (uncaught exception)"
+    elif status:
+        outcome = f"ended with exit status {status}"
+    elif not finished:
+        outcome = "recording interrupted"
+    else:
+        outcome = "ran to the end of the recording"
+    d: dict = {"outcome": outcome, "first_crash_finding": reason}
+    if frames is not None:
+        d["frames"] = frames
+    return d
+
+
+def _summary_lines(r: Report) -> list[str]:
+    d = r.extras.get("run")
+    if not d:
+        return []
+    lines = [f"outcome: {d['outcome']}"]
+    if d.get("first_crash_finding"):
+        lines.append(f"first crash finding: {d['first_crash_finding']}")
+    if "frames" in d:
+        lines.append(f"frames drawn: {d['frames']}" + (" (the app never drew)" if d["frames"] == 0 else ""))
+    return lines
+
+
 def _environment_lines(r: Report) -> list[str]:
     lines = [f"mode: {r.mode}"]
     if r.phases:
@@ -217,6 +250,7 @@ def render_text(r: Report) -> str:
             out.extend("  " + line for line in lines)
             out.append("")
 
+    section("Run", _summary_lines(r))
     for title, pred in SECTIONS:
         if title == "Environment":
             section(title, _environment_lines(r))
@@ -556,6 +590,9 @@ def build_capture_report(path: Path, jank_min_frames: int = JANK_MIN_FRAMES) -> 
     r = Report("record", env, probes, phases, mark_harmless(findings))
     if notes:
         r.extras["limits"] = notes
+    if m.side == "atl":
+        frames = (sum(1 for e in parse_agent(cap.path(AGENT)) if e.tag == "P") if cap.path(AGENT).is_file() else None)
+        r.extras["run"] = run_summary(r.findings, m.exit_status, m.signal, m.ended is not None, frames)
     from .sources.stepstats import step_table
 
     steps = step_table(cap)

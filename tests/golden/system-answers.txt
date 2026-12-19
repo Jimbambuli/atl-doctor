@@ -1,3 +1,7 @@
+Run
+  outcome: ran to the end of the recording
+  frames drawn: 0 (the app never drew)
+
 Environment
   mode: record
   phases: start, start

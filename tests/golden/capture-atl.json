@@ -9,7 +9,13 @@
     "started": "2026-11-01T10:00:00+00:00",
     "version_name": "1.0"
   },
-  "extras": {},
+  "extras": {
+    "run": {
+      "first_crash_finding": "fatal signal SIGSEGV",
+      "frames": 0,
+      "outcome": "crashed (fatal signal SIGSEGV)"
+    }
+  },
   "findings": [
     {
       "class": "crash",
@@ -85,6 +91,19 @@
       "count": 1,
       "details": {
         "exit_hooks": null,
+        "last_exception": {
+          "app_frame": "org.example.demo.ImportTask$$ExternalSyntheticN.run",
+          "catcher": "",
+          "message": "bad state 7",
+          "stack": [
+            "org.example.demo.ImportTask$$ExternalSyntheticN.run",
+            "android.os.Handler.dispatchMessage"
+          ],
+          "t_us": 2000200,
+          "tid": 43,
+          "type": "java.lang.IllegalStateException",
+          "uncaught": true
+        },
         "process_exit_status": null,
         "process_signal": "SIGSEGV"
       },

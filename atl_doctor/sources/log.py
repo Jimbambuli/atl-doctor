@@ -41,7 +41,7 @@ _NO_CLASS = re.compile(r"NoClassDefFoundError: Failed resolution of: L([\w/$]+);
 _NO_NATIVE = re.compile(r"UnsatisfiedLinkError: No implementation found for \S+ ([\w.$]+)\.(\w+)\(")
 # ART's RegisterNatives/JNI lookup: 'no non-static method "Landroid/os/MessageQueue;.next()Landroid/os/Message;"'
 _JNI_NO_METHOD = re.compile(r'\bno (?:non-)?static method "L([\w/$]+);\.([\w<>$]+)(\([^"]*)"')
-_SIGNAL = re.compile(r"Fatal signal (\d+) \((SIG[A-Z]+)\)")
+_SIGNAL = re.compile(r"Fatal signal (\d+) \((SIG[A-Z]+)\)(?:, code (-?\d+)(?: \((\w+)\))?)?(?:, fault addr (0x[0-9a-fA-F]+|--------))?")
 # ART's fatal log lines (LOG(FATAL), failed CHECKs: priority A), e.g.
 # "A/android-translation-layer(  729): runtime.cc:1158] Check failed: ..."; the first one says why the runtime aborted
 _ABORT = re.compile(r"^\s*A/[^(]+\(\s*\d+\):\s?(?:[\w.+-]+:\d+\]\s*)?(.*\S)")
@@ -53,6 +53,18 @@ AGENT_PREFIX = "# atl-doctor-agent: "
 SUGGEST_MISSING = "Implement {what} in ATL (src/api-impl)."
 SUGGEST_STUBLOG = "Implement the stubbed method logged by {tag}."
 SUGGEST_CRASH = "Fix the crash first; later findings may be consequences."
+
+
+def crash_site(code: str | None, name: str | None, addr: str | None) -> str:
+    """Where a fatal signal hit, as far as the log line says: the si_code and the fault address class (the address
+    itself differs from run to run). A crash that moves between runs changes this text."""
+    if code is None:
+        return ""
+    where = name or f"code {code}"
+    if addr and addr != "--------":
+        v = int(addr, 16)
+        where += ", fault address " + ("in the null page" if v < 0x1000 else "low" if v < 0x100000 else "elsewhere")
+    return where
 
 
 def _dotted(cls: str) -> str:
@@ -149,6 +161,9 @@ def parse_log_text(text: str, phase_index: int, phase: str, side: str = "atl") -
         mm = _SIGNAL.search(body)
         if mm:
             add_crash(f"signal:{mm.group(2)}", f"fatal signal {mm.group(2)}", n)
+            site = crash_site(mm.group(3), mm.group(4), mm.group(5))
+            if site:
+                out[-1].details["site"] = site
         mm = _EXIT.search(body)
         if mm:
             code = int(mm.group(1))

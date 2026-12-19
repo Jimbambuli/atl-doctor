@@ -39,9 +39,12 @@ def diff_reports(old: Report, new: Report) -> list[DiffEntry]:
     for fid in a.keys() | b.keys():
         o, n = a.get(fid), b.get(fid)
         if o and n:
-            if (o.total_count, o.weight, _phases(o)) == (n.total_count, n.weight, _phases(n)):
+            moved = o.details.get("site", "") != n.details.get("site", "")
+            if (o.total_count, o.weight, _phases(o)) == (n.total_count, n.weight, _phases(n)) and not moved:
                 continue
-            out.append(DiffEntry("changed", fid, n.short_id, n.title, o.total_count, n.total_count, o.weight, n.weight))
+            title = n.title + (f" [crash site: {o.details.get('site') or 'unknown'} -> {n.details.get('site') or 'unknown'}]"
+                               if moved else "")
+            out.append(DiffEntry("changed", fid, n.short_id, title, o.total_count, n.total_count, o.weight, n.weight))
         elif n:
             out.append(DiffEntry("new", fid, n.short_id, n.title, 0, n.total_count, None, n.weight))
         else:

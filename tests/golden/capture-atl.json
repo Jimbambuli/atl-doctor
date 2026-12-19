@@ -20,7 +20,9 @@
     {
       "class": "crash",
       "count": 2,
-      "details": {},
+      "details": {
+        "site": "code 1"
+      },
       "id": "crash:signal:SIGSEGV",
       "key": "signal:SIGSEGV",
       "kind": "crash",

@@ -81,3 +81,27 @@ def test_diff_fail_on_new_exit_4(tmp_path, capsys):
     capsys.readouterr()
     assert main(["diff", "-f", "json", old, new]) == 0
     assert [e["status"] for e in json.loads(capsys.readouterr().out)] == ["new", "gone", "changed"]
+
+
+def test_diff_shows_where_a_crash_moved():
+    from atl_doctor.diff import diff_reports
+    from atl_doctor.findings import Finding, Klass, Occurrence
+    from atl_doctor.report import Report
+    from atl_doctor.sources.log import parse_logs
+
+    def rep(site):
+        f = Finding("crash", "signal:SIGSEGV", Klass.CRASH, "fatal signal SIGSEGV", "",
+                    [Occurrence("start", 0, "atl", 1, "")], {"site": site} if site else {})
+        return Report("record", {}, [], ["start"], [f])
+
+    (e,) = diff_reports(rep("SEGV_ACCERR"), rep("SEGV_MAPERR, fault address in the null page"))
+    assert e.status == "changed" and "crash site: SEGV_ACCERR -> SEGV_MAPERR, fault address in the null page" in e.title
+    assert diff_reports(rep("SEGV_MAPERR"), rep("SEGV_MAPERR")) == []
+
+
+def test_log_parser_records_the_crash_site(tmp_path):
+    from atl_doctor.sources.log import parse_logs
+    log = tmp_path / "c.log"
+    log.write_text("F/libc(  5): Fatal signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x10 in tid 5 (x)\n")
+    (f,) = [f for f in parse_logs([log]).findings if f.id == "crash:signal:SIGSEGV"]
+    assert f.details["site"] == "SEGV_MAPERR, fault address in the null page"

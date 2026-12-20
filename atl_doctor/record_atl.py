@@ -60,6 +60,7 @@ class RecordOptions:
     android: bool = False
     atl_args: list[str] = field(default_factory=list)
     launcher: str | None = None  # command that starts ATL instead of PREFIX/bin/android-translation-layer
+    package: str | None = None  # launcher only: passed to it instead of the APK path (an app installed with splits)
     trace: bool = True  # method trace (stub hits); slows the app down a lot
     env: dict[str, str] = field(default_factory=dict)  # added to ATL's environment (API only, e.g. a launcher program)
     stub_list: Path | None = None  # a saved stub list (trace/stubs.tsv) instead of building one from atl_src
@@ -80,7 +81,7 @@ def build_command(opts: RecordOptions, cap: Capture, plugin: Path | None, agent:
     """ATL command line and the environment variables to add."""
     c = cap.root
     start = shlex.split(opts.launcher) if opts.launcher else [str(opts.prefix / "bin/android-translation-layer")]
-    cmd = [*start, str(opts.apk), *opts.atl_args]
+    cmd = [*start, opts.package or str(opts.apk), *opts.atl_args]
     agent_opts = f"{c}/{AGENT},marks={c}/{MARKS},arm={c}/{ARM_FILE},frames,hang={HANG_MS}" + (",heap" if opts.heap else "")
     if opts.light:
         if agent:  # ART finds its JVMTI plugin itself (Runtime::AttachAgent); the agent starts the sampling
@@ -639,6 +640,8 @@ def _run_record(args: argparse.Namespace) -> int:
                                             input=args.input))
     if args.launcher and args.prefix:
         raise UsageError("--launcher and --prefix exclude each other")
+    if args.package and not args.launcher:
+        raise UsageError("--package needs --launcher")
     if args.launcher:
         try:
             shlex.split(args.launcher)
@@ -650,7 +653,7 @@ def _run_record(args: argparse.Namespace) -> int:
         raise PrerequisiteMissing("no ATL prefix (pass --prefix DIR or set ATL_DOCTOR_PREFIX, or --launcher CMD)")
     atl_src = resolve(args.atl_src, "ATL_DOCTOR_ATL_SRC")
     opts = RecordOptions(apk=Path(args.apk), out=Path(args.output) if args.output else None,
-                         prefix=Path(prefix) if prefix else None, launcher=args.launcher, trace=args.trace,
+                         prefix=Path(prefix) if prefix else None, launcher=args.launcher, package=args.package, trace=args.trace,
                          atl_src=Path(atl_src) if atl_src else None, agent=Path(args.agent) if args.agent else None,
                          headless=args.headless, steps=Path(args.steps) if args.steps else None, heap=args.heap,
                          atl_args=list(args.atl_args), light=args.light)
@@ -682,6 +685,9 @@ def register(sub) -> None:
     g.atl.add_argument("--launcher", metavar="CMD",
                        help="start ATL with this command (APK and ATL-ARGS appended) instead of a prefix, "
                             "e.g. 'flatpak run ID'")
+    g.atl.add_argument("--package", metavar="NAME",
+                       help="with --launcher: pass this installed package name to the launcher instead of the APK "
+                            "path (an app installed with splits); APK is still read for package and version")
     g.atl.add_argument("--atl-src", metavar="DIR", help="ATL source tree for the stub list (default: $ATL_DOCTOR_ATL_SRC)")
     g.atl.add_argument("--agent", metavar="PATH",
                        help="JVMTI agent library (default: $ATL_DOCTOR_AGENT, then the helper directories)")

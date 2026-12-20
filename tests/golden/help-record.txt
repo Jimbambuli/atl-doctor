@@ -1,7 +1,7 @@
 usage: atl-doctor record [--steps FILE] [--android] [--input] [-o DIR]
-                         [--prefix DIR] [--launcher CMD] [--atl-src DIR]
-                         [--agent PATH] [--headless] [--no-trace] [--light]
-                         [--heap] [-h] [-q] [-v]
+                         [--prefix DIR] [--launcher CMD] [--package NAME]
+                         [--atl-src DIR] [--agent PATH] [--headless]
+                         [--no-trace] [--light] [--heap] [-h] [-q] [-v]
                          APK [ATL-ARGS ...]
 
 Run APK under android-translation-layer with the agent and write a capture
@@ -28,6 +28,9 @@ ATL environment:
   --prefix DIR      ATL installation prefix (default: $ATL_DOCTOR_PREFIX)
   --launcher CMD    start ATL with this command (APK and ATL-ARGS appended)
                     instead of a prefix, e.g. 'flatpak run ID'
+  --package NAME    with --launcher: pass this installed package name to the
+                    launcher instead of the APK path (an app installed with
+                    splits); APK is still read for package and version
   --atl-src DIR     ATL source tree for the stub list (default:
                     $ATL_DOCTOR_ATL_SRC)
   --agent PATH      JVMTI agent library (default: $ATL_DOCTOR_AGENT, then the

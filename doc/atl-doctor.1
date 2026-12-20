@@ -113,12 +113,19 @@ It must not exist or must be empty.
 .BI \-\-prefix " DIR"
 ATL installation prefix (default: $ATL_DOCTOR_PREFIX).
 .TP
+.BI \-\-package " NAME"
+With \fB\-\-launcher\fR: pass the installed package \fINAME\fR to the launcher instead of the path of \fIAPK\fR,
+for an app that was installed with splits. \fIAPK\fR (for example the base APK) is still read for the package and version.
+.TP
 .BI \-\-launcher " CMD"
 Start ATL with the command \fICMD\fR (split like a shell would, not run by one) instead of
 \fIPREFIX\fR/bin/android\-translation\-layer, for example an ATL that is packaged as a Flatpak:
 \fB\-\-launcher \(aqflatpak run \-\-user ID\(aq\fR.
 \fIAPK\fR and the ATL arguments are appended; the launcher must pass them on to ATL.
 Excludes \fB\-\-prefix\fR.
+Behind a headless Flatpak session the Starter's menu entry (a desktop portal) may wait for a backend that does not exist;
+the environment variable \fBAPK_STARTER_PROFILE\fR=\fINAME\fR (set in atl\-doctor's environment, it reaches the launcher) makes the
+Starter use the profile \fINAME\fR, creates no menu entry and keeps the app data under that name (observed in the 0.9.7 runs).
 Without a prefix, what needs one is not available: the JVMTI agent (frame times, hangs, \fBwait\-idle\fR)
 and the stub list from ATL's jars.
 View trees (\fBclick "Text"\fR, \fBclick id/\fR\fINAME\fR, \fBclick\fR \fIX\fR,\fIY\fR from the content origin,

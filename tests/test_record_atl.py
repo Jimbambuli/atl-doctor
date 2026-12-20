@@ -867,3 +867,13 @@ def test_counter_writes_its_counts_on_sigterm(built, tmp_path):
     p.send_signal(signal.SIGTERM)
     assert p.wait(timeout=20) == 0
     assert (tmp_path / "tr.counts").is_file()
+
+
+def test_launcher_gets_the_package_name_instead_of_the_apk(tmp_path, apk, capsys):
+    cap = Capture.create(tmp_path / "c", "atl")
+    opts = RecordOptions(apk=Path("/x/base.apk"), out=None, prefix=None, atl_src=None, agent=None,
+                         launcher="flatpak run ID", package="org.example.demo")
+    cmd, _ = build_command(opts, cap, None, None, trace=False)
+    assert cmd == ["flatpak", "run", "ID", "org.example.demo"]
+    assert main(["record", "-o", str(tmp_path / "d"), "--package", "org.example.demo", str(apk)]) == 2
+    assert "--package needs --launcher" in capsys.readouterr().err

@@ -8,7 +8,7 @@ from pathlib import Path
 
 from ..capture import Mark, phase_of
 from ..findings import Finding, Klass, Occurrence, normalize_text
-from .log import SUGGEST_CRASH, is_platform_frame
+from .log import SUGGEST_CRASH, SUGGEST_MISSING, is_platform_frame, missing_member
 
 # columns per line tag, including tag and time; tags in WITH_TID have the thread id as third column
 COLUMNS = {"E": 7, "L": 9, "I": 4, "P": 5, "G": 3, "H": 5, "M": 6, "C": 6, "X": 7, "R": 7, "Q": 5, "B": 7, "T": 14}
@@ -87,7 +87,27 @@ def exception_findings(events: list[AgentEvent], marks: list[Mark], side: str) -
     for fid, f in found.items():
         f.occurrences = [Occurrence(name, i, side, n, f.details["app_frame"])
                          for (i, name), n in sorted(counts[fid].items())]
-    return list(found.values())
+    return list(found.values()) + _missing_findings(found, side)
+
+
+def _missing_findings(found: dict[str, Finding], side: str) -> list[Finding]:
+    """A NoSuchMethodError/NoSuchFieldError/NoClassDefFoundError about a platform class is a gap in ATL, whoever
+    caught it (the app may swallow it): a `missing` finding with the DEX signature, same id as the log line's."""
+    out: dict[str, Finding] = {}
+    for fid, f in found.items():
+        typ = f.id.split("@", 1)[0].removeprefix("uncaught:")
+        mm = missing_member(typ, f.details.get("message", ""))
+        if not mm or not is_platform_frame(mm[2]):
+            continue
+        key, title, cls, name, sig = mm
+        g = out.setdefault(key, Finding("missing", key, Klass.MISSING, title,
+                                        SUGGEST_MISSING.format(what=f"{cls}.{name}" if name else cls)))
+        g.details.setdefault("signature", sig)
+        merged: dict[tuple[int, str], int] = defaultdict(int)  # (phase index, phase name)
+        for o in g.occurrences + f.occurrences:
+            merged[(o.phase_index, o.phase)] += o.count
+        g.occurrences = [Occurrence(ph, i, side, n, f.details["app_frame"]) for (i, ph), n in sorted(merged.items())]
+    return list(out.values())
 
 
 EXIT_NONE = "Ended without a System.exit/Runtime.exit call being seen"

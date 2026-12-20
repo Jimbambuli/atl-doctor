@@ -4,7 +4,7 @@ from pathlib import Path
 from atl_doctor.capture import Capture, Mark
 from atl_doctor.findings import Klass, lookup
 from atl_doctor.sources import load_capture_findings
-from atl_doctor.sources.exceptions import exception_findings, lifecycle_sequence, parse_agent
+from atl_doctor.sources.exceptions import AgentEvent, exception_findings, lifecycle_sequence, parse_agent
 from atl_doctor.sources.stubs import StubEntry
 
 DATA = Path(__file__).parent / "data"
@@ -108,3 +108,22 @@ def test_agent_runtime_problems_reach_the_environment(tmp_path, capsys):
     assert len(agent_lines) == 1 and out.count("late: cannot load plugin") == 1
     assert "frames unavailable" in agent_lines[0] and "skipped 1 malformed lines" in agent_lines[0]
     assert "loaded, plugin later" not in out
+
+
+def test_missing_platform_member_in_agent_exceptions_is_missing():
+    """A caught NoSuchMethodError / NoClassDefFoundError about a platform class is a `missing` finding with the
+    DEX signature; an app class is not."""
+    def ev(typ, msg, catcher="com.app.Foo.run"):
+        return AgentEvent("E", 1, 1, [typ, msg, catcher, "android.app.Activity.onCreate|com.app.Main.onCreate"])
+    ev_list = [
+        ev("java.lang.NoSuchMethodError",
+           "No virtual method requestChecksums(Ljava/util/List;ZILjava/util/List;Landroid/content/pm/PackageManager$OnChecksumsReadyListener;)V in class Landroid/content/pm/PackageManager; or its super classes"),
+        ev("java.lang.NoClassDefFoundError", "Failed resolution of: Landroid/app/GameManager;"),
+        ev("java.lang.NoClassDefFoundError", "Failed resolution of: Lcom/app/Gone;"),
+    ]
+    fs = exception_findings(ev_list, MARKS, "atl")
+    m = lookup(fs, "missing:android.content.pm.PackageManager#requestChecksums")
+    assert m.klass is Klass.MISSING and m.details["signature"].startswith("Landroid/content/pm/PackageManager;->requestChecksums(")
+    assert lookup(fs, "missing:android.app.GameManager").details["signature"] == "Landroid/app/GameManager;"
+    assert not any(f.id == "missing:com.app.Gone" for f in fs)
+    assert lookup(fs, "exc:java.lang.NoClassDefFoundError@android.app.Activity.onCreate")

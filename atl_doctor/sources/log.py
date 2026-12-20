@@ -71,6 +71,26 @@ def _dotted(cls: str) -> str:
     return cls.replace("/", ".")
 
 
+def missing_member(typ: str, msg: str) -> tuple[str, str, str, str, str] | None:
+    """(id, title, class, member, DEX signature) when an exception of type `typ` with message `msg` says that ART
+    found no method, field or class, else None. Same wording as in the log lines."""
+    text = f"{typ}: {msg}"
+    mm = _NO_METHOD.search(text)
+    if mm:
+        cls = _dotted(mm.group(4))
+        sig = f"L{mm.group(4)};->{mm.group(1)}({mm.group(2)}){mm.group(3)}"
+        return f"{cls}#{mm.group(1)}", f"missing method {cls}#{mm.group(1)}({mm.group(2)}){mm.group(3)}", cls, mm.group(1), sig
+    mm = _NO_FIELD.search(text)
+    if mm:
+        cls = _dotted(mm.group(2))
+        return f"{cls}#{mm.group(1)}", f"missing field {cls}#{mm.group(1)}", cls, mm.group(1), f"L{mm.group(2)};->{mm.group(1)}"
+    mm = _NO_CLASS.search(text)
+    if mm:
+        cls = _dotted(mm.group(1))
+        return cls, f"missing class {cls}", cls, "", f"L{mm.group(1)};"
+    return None
+
+
 def parse_log_text(text: str, phase_index: int, phase: str, side: str = "atl") -> tuple[dict[str, str], list[Finding]]:
     header: dict[str, str] = {}
     out: list[Finding] = []

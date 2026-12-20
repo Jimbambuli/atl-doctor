@@ -135,3 +135,13 @@ def test_jni_lookup_failure_is_a_missing_native_method(tmp_path):
     assert f.klass is Klass.MISSING and f.details["native"] is True
     assert f.title == "missing native method android.os.MessageQueue#next"
     assert "missing:android.graphics.Matrix#native_mapRadius" in ids
+
+
+def test_jni_abort_oom_and_init_error_cause_are_crashes():
+    ids = by_id(parse_logs([DATA / "fatal-kinds.log"]))
+    assert ids["crash:init-error:java.lang.IllegalStateException"].title == \
+        "class initializer failed: java.lang.IllegalStateException: asset not found"
+    assert ids["crash:init-error:java.lang.IllegalStateException"].klass is Klass.CRASH
+    assert any(i.startswith("crash:jni-abort:JNI NewGlobalRef called") for i in ids)
+    oom = next(f for i, f in ids.items() if i.startswith("crash:oom:"))
+    assert oom.title.startswith("out of memory: Failed to allocate")

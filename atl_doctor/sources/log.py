@@ -41,6 +41,11 @@ _NO_CLASS = re.compile(r"NoClassDefFoundError: Failed resolution of: L([\w/$]+);
 _NO_NATIVE = re.compile(r"UnsatisfiedLinkError: No implementation found for \S+ ([\w.$]+)\.(\w+)\(")
 # ART's RegisterNatives/JNI lookup: 'no non-static method "Landroid/os/MessageQueue;.next()Landroid/os/Message;"'
 _JNI_NO_METHOD = re.compile(r'\bno (?:non-)?static method "L([\w/$]+);\.([\w<>$]+)(\([^"]*)"')
+# ART's checked-JNI abort: "JNI DETECTED ERROR IN APPLICATION: JNI NewGlobalRef called with pending exception ..."
+_JNI_ABORT = re.compile(r"JNI DETECTED ERROR IN APPLICATION:\s*(.*\S)")
+_OOM = re.compile(r"\bjava\.lang\.OutOfMemoryError(?::\s?(.*))?$")
+_INIT_ERROR = "java.lang.ExceptionInInitializerError"
+_CAUSED_BY = re.compile(r"^Caused by:\s+((?:[\w$]+\.)+[\w$]*(?:Exception|Error))(?::\s?(.*))?$")
 _SIGNAL = re.compile(r"Fatal signal (\d+) \((SIG[A-Z]+)\)(?:, code (-?\d+)(?: \((\w+)\))?)?(?:, fault addr (0x[0-9a-fA-F]+|--------))?")
 # ART's fatal log lines (LOG(FATAL), failed CHECKs: priority A), e.g.
 # "A/android-translation-layer(  729): runtime.cc:1158] Check failed: ..."; the first one says why the runtime aborted
@@ -110,6 +115,7 @@ def parse_log_text(text: str, phase_index: int, phase: str, side: str = "atl") -
     pending: tuple[str, str, bool, int] | None = None  # type, message, uncaught, line
     fatal_seen_at = -10
     abort_seen = False
+    init_error_at = -10  # line of the last ExceptionInInitializerError: its "Caused by" says which clinit failed
     agent: list[str] = []
     for n, line in enumerate(_ANSI.sub("", text).splitlines(), 1):
         if line.startswith(AGENT_PREFIX):
@@ -178,6 +184,19 @@ def parse_log_text(text: str, phase_index: int, phase: str, side: str = "atl") -
         if mm:
             abort_seen = True
             add_crash(f"abort:{normalize_text(mm.group(1))}", f"runtime abort: {mm.group(1)}", n)
+        mm = _JNI_ABORT.search(body)
+        if mm:
+            add_crash(f"jni-abort:{normalize_text(mm.group(1))}", f"JNI abort: {mm.group(1)}", n)
+        mm = _OOM.search(body.strip())
+        if mm:
+            add_crash(f"oom:{normalize_text(mm.group(1) or '')}".rstrip(":"), f"out of memory: {mm.group(1) or ''}".rstrip(": "), n)
+        if body.strip().startswith(_INIT_ERROR) or (body.strip().startswith("Caused by:") and _INIT_ERROR in body):
+            init_error_at = n
+        mm = _CAUSED_BY.match(body.strip())
+        if mm and n - init_error_at <= 60 and not _OOM.search(body.strip()):
+            add_crash(f"init-error:{mm.group(1)}", f"class initializer failed: {mm.group(1)}"
+                      + (f": {mm.group(2)}" if mm.group(2) else ""), n)
+            init_error_at = -10
         mm = _SIGNAL.search(body)
         if mm:
             add_crash(f"signal:{mm.group(2)}", f"fatal signal {mm.group(2)}", n)

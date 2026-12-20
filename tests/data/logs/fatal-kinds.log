@@ -1,0 +1,7 @@
+I/art(  100): normal line
+E/AndroidRuntime(  100): java.lang.ExceptionInInitializerError
+E/AndroidRuntime(  100):  at com.example.Boot.<clinit>(Boot.java:5)
+E/AndroidRuntime(  100): Caused by: java.lang.IllegalStateException: asset not found
+E/AndroidRuntime(  100):  at com.example.Boot.load(Boot.java:9)
+E/art(  100): JNI DETECTED ERROR IN APPLICATION: JNI NewGlobalRef called with pending exception java.lang.Error
+W/art(  100): java.lang.OutOfMemoryError: Failed to allocate a 1048592 byte allocation

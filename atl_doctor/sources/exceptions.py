@@ -87,7 +87,7 @@ def exception_findings(events: list[AgentEvent], marks: list[Mark], side: str) -
     for fid, f in found.items():
         f.occurrences = [Occurrence(name, i, side, n, f.details["app_frame"])
                          for (i, name), n in sorted(counts[fid].items())]
-    return list(found.values()) + _missing_findings(found, side)
+    return list(found.values()) + _missing_findings(found, side) + _oom_findings(found, side)
 
 
 def _missing_findings(found: dict[str, Finding], side: str) -> list[Finding]:
@@ -95,7 +95,7 @@ def _missing_findings(found: dict[str, Finding], side: str) -> list[Finding]:
     caught it (the app may swallow it): a `missing` finding with the DEX signature, same id as the log line's."""
     out: dict[str, Finding] = {}
     for fid, f in found.items():
-        typ = f.id.split("@", 1)[0].removeprefix("uncaught:")
+        typ = f.key.split("@", 1)[0].removeprefix("uncaught:")
         mm = missing_member(typ, f.details.get("message", ""))
         if not mm or not is_platform_frame(mm[2]):
             continue
@@ -244,3 +244,16 @@ def lifecycle_findings(atl_seq: dict[int, list[str]], android_seq: dict[int, lis
         out.append(Finding("lc", f"{name}:{entry}", Klass.OTHER, f"Phase {name}: lifecycle differs at step {k + 1} ({what})",
                            occurrences=[Occurrence(name, i, "atl", 1, "")], details={"atl": a, "android": b}))
     return out
+
+
+def _oom_findings(found: dict[str, Finding], side: str) -> list[Finding]:
+    """An OutOfMemoryError is a crash finding of its own, caught or not (the log parser does the same)."""
+    out: dict[str, Finding] = {}
+    for f in found.values():
+        if f.key.split("@", 1)[0].removeprefix("uncaught:") != "java.lang.OutOfMemoryError":
+            continue
+        msg = normalize_text(f.details.get("message", ""))
+        key = f"oom:{msg}".rstrip(":")
+        g = out.setdefault(key, Finding("crash", key, Klass.CRASH, f"out of memory: {msg}".rstrip(": "), SUGGEST_CRASH))
+        g.occurrences.extend(f.occurrences)
+    return list(out.values())

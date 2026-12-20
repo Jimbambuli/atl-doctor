@@ -127,3 +127,10 @@ def test_missing_platform_member_in_agent_exceptions_is_missing():
     assert lookup(fs, "missing:android.app.GameManager").details["signature"] == "Landroid/app/GameManager;"
     assert not any(f.id == "missing:com.app.Gone" for f in fs)
     assert lookup(fs, "exc:java.lang.NoClassDefFoundError@android.app.Activity.onCreate")
+
+
+def test_out_of_memory_in_agent_exceptions_is_a_crash():
+    e = AgentEvent("E", 1, 1, ["java.lang.OutOfMemoryError", "Failed to allocate 64 bytes", "com.app.Foo.run",
+                               "android.graphics.Bitmap.nativeCreate|com.app.Main.onCreate"])
+    f = next(f for f in exception_findings([e], MARKS, "atl") if f.id.startswith("crash:oom:Failed to allocate"))
+    assert f.klass is Klass.CRASH and f.occurrences[0].count == 1

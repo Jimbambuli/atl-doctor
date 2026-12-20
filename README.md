@@ -50,7 +50,7 @@ atl-doctor report -f json -o run1.json run1           # machine-readable; -f htm
 atl-doctor report run1 android-run1                   # ATL against Android, phases and steps side by side
 atl-doctor report --log crash.log                     # evaluate an ATL log without a recording
 atl-doctor explain -d run1 3f2a                       # everything about one finding (short ID)
-atl-doctor diff before.json after.json --fail-on new  # after a fix: new, gone, changed; exit 4 for CI
+atl-doctor diff before.json after.json --fail-on new  # after a fix: new, gone, changed; exit 4 for CI (--only crash,render narrows it)
 atl-doctor compare -o v1 --prefix ~/.local/opt/atl --scenario s.steps app.apk
                                                       # same scenario under ATL and on Android: v1/report.md
                                                       # (<= 60 lines, likely causes first) and v1/report.json

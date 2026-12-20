@@ -105,3 +105,28 @@ def test_log_parser_records_the_crash_site(tmp_path):
     log.write_text("F/libc(  5): Fatal signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x10 in tid 5 (x)\n")
     (f,) = [f for f in parse_logs([log]).findings if f.id == "crash:signal:SIGSEGV"]
     assert f.details["site"] == "SEGV_MAPERR, fault address in the null page"
+
+
+def _rep(findings):
+    from atl_doctor.report import Report
+    return Report("record", {}, [], ["start"], findings)
+
+
+def _mk(kind, key, klass, **details):
+    from atl_doctor.findings import Finding, Occurrence
+    return Finding(kind, key, klass, key, "", [Occurrence("start", 0, "atl", 1)], dict(details))
+
+
+def test_diff_only_classes_and_expected_exit_and_later_stubs():
+    from atl_doctor.diff import diff_reports
+    from atl_doctor.findings import Klass
+    old = _rep([_mk("crash", "signal:SIGSEGV", Klass.CRASH), _mk("exit", "cause:none", Klass.OTHER)])
+    new = _rep([_mk("stub", "a.B#c", Klass.OTHER), _mk("render", "blank", Klass.RENDER),
+                _mk("exit", "cause:none", Klass.OTHER, stopped_by="steps")])
+    es = {e.id: e.status for e in diff_reports(old, new)}
+    assert es["stub:a.B#c"] == "later" and es["render:blank"] == "new" and es["crash:signal:SIGSEGV"] == "gone"
+    assert "exit:cause:none" in es  # only the old one is not marked expected -> gone
+    only = {e.id for e in diff_reports(old, new, {Klass.CRASH, Klass.RENDER})}
+    assert only == {"crash:signal:SIGSEGV", "render:blank"}
+    both = _rep([_mk("exit", "cause:none", Klass.OTHER, stopped_by="steps")])
+    assert diff_reports(both, both) == [] and diff_reports(_rep([]), both) == []

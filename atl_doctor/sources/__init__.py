@@ -57,7 +57,12 @@ def load_capture_findings(cap: Capture, entries: list[StubEntry] | None,
         found.append(Finding("crash", f"exit:{m.exit_status}", Klass.CRASH, f"exit status {m.exit_status}",
                              SUGGEST_CRASH, list(end)))
     if m.side == "atl" and m.ended is not None:
-        found += exit_findings(events, m.exit_status, m.signal, marks, m.side)
+        ef = exit_findings(events, m.exit_status, m.signal, marks, m.side)
+        if m.environment.get("stopped_by"):  # ended on request: "no System.exit seen" is expected, not news
+            for f in ef:
+                if f.key == "cause:none" and f.klass is Klass.OTHER:
+                    f.details["stopped_by"] = m.environment["stopped_by"]
+        found += ef
     if m.side == "atl" and last:
         found += window_close_findings(m.environment, last.name, last.index, m.side)
     if m.ended is None:

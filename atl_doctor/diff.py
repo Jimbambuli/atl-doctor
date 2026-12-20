@@ -25,16 +25,32 @@ class DiffEntry:
     new_weight: int | None
 
 
-ORDER = {"new": 0, "gone": 1, "changed": 2}
+ORDER = {"new": 0, "gone": 1, "changed": 2, "later": 3}
+# "later": a finding that only the longer run could produce (the earlier run crashed first); not counted as new
+LATER_KINDS = ("stub", "stublog")
+
+
+def _crashed(r: Report) -> bool:
+    return any(f.klass is Klass.CRASH and f.kind in ("crash", "exit") for f in r.findings)
+
+
+def _expected(f: Finding) -> bool:
+    """"Ended without a System.exit call" of a run that was stopped on request is the normal case."""
+    return f.id == "exit:cause:none" and bool(f.details.get("stopped_by"))
+
 
 
 def _phases(f: Finding) -> set[str]:
     return {o.phase for o in f.occurrences}
 
 
-def diff_reports(old: Report, new: Report) -> list[DiffEntry]:
-    a = {f.id: f for f in old.findings}
-    b = {f.id: f for f in new.findings}
+def diff_reports(old: Report, new: Report, only: set[Klass] | None = None) -> list[DiffEntry]:
+    a = {f.id: f for f in old.findings if not _expected(f)}
+    b = {f.id: f for f in new.findings if not _expected(f)}
+    if only:
+        a = {k: f for k, f in a.items() if f.klass in only}
+        b = {k: f for k, f in b.items() if f.klass in only}
+    short_old = _crashed(old) and not _crashed(new)
     out: list[DiffEntry] = []
     for fid in a.keys() | b.keys():
         o, n = a.get(fid), b.get(fid)
@@ -46,7 +62,7 @@ def diff_reports(old: Report, new: Report) -> list[DiffEntry]:
                                if moved else "")
             out.append(DiffEntry("changed", fid, n.short_id, title, o.total_count, n.total_count, o.weight, n.weight))
         elif n:
-            out.append(DiffEntry("new", fid, n.short_id, n.title, 0, n.total_count, None, n.weight))
+            out.append(DiffEntry("later" if short_old and n.kind in LATER_KINDS else "new", fid, n.short_id, n.title, 0, n.total_count, None, n.weight))
         else:
             assert o
             out.append(DiffEntry("gone", fid, o.short_id, o.title, o.total_count, 0, o.weight, None))
@@ -78,8 +94,15 @@ def _run_diff(args: argparse.Namespace) -> int:
                 classes.add(Klass(v))
             except ValueError as e:
                 raise UsageError(f"--fail-on: {e}; use new or a class: {', '.join(k.value for k in Klass)}") from e
+    only: set[Klass] = set()
+    for v in (args.only or "").split(","):
+        if v:
+            try:
+                only.add(Klass(v))
+            except ValueError as e:
+                raise UsageError(f"--only: {e}; use classes: {', '.join(k.value for k in Klass)}") from e
     old, new = _load(args.old), _load(args.new)
-    entries = diff_reports(old, new)
+    entries = diff_reports(old, new, only)
     text = render_diff_json(entries) if args.format == "json" else render_diff_text(entries)
     sys.stdout.write(text)
     klass = {f.id: f.klass for f in new.findings}
@@ -100,4 +123,6 @@ def register(sub: argparse._SubParsersAction) -> None:
                           help="output format (default: text)")
     g.output.add_argument("--fail-on", metavar="new|CLASS[,CLASS]",
                           help="exit 4 if there are new findings (new) or new findings of these classes")
+    g.output.add_argument("--only", metavar="CLASS[,CLASS]",
+                          help="list only findings of these classes (for example crash,render)")
     done(p, g, _run_diff)

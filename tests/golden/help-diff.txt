@@ -1,5 +1,5 @@
-usage: atl-doctor diff [-f {text,json}] [--fail-on new|CLASS[,CLASS]] [-h]
-                       [-q] [-v]
+usage: atl-doctor diff [-f {text,json}] [--fail-on new|CLASS[,CLASS]]
+                       [--only CLASS[,CLASS]] [-h] [-q] [-v]
                        OLD.json NEW.json
 
 Show which findings are new, gone or changed between two JSON reports (report
@@ -15,6 +15,8 @@ Output:
   --fail-on new|CLASS[,CLASS]
                           exit 4 if there are new findings (new) or new
                           findings of these classes
+  --only CLASS[,CLASS]    list only findings of these classes (for example
+                          crash,render)
 
 General:
   -h, --help              show this help and exit

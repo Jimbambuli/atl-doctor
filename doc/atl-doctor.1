@@ -252,10 +252,15 @@ finding; the report notes it as \(lqtoo few frames\(rq instead.
 .TP
 .B diff
 Compare two JSON reports: each finding ID is new, gone, changed or unchanged.
+Stub hits that appear only because the earlier run crashed before reaching them are listed as \fBlater\fR,
+not as new; \(lqEnded without a System.exit call\(rq of a run that was stopped on request is not listed.
 .RS
 .TP
 .BR \-f ", " \-\-format " \fItext\fR|\fIjson\fR"
 Output format (default: text).
+.TP
+.BI \-\-only " CLASS" [, CLASS ]
+List only findings of these classes (for example \fBcrash,render\fR).
 .TP
 .BI \-\-fail\-on " new" | CLASS [, CLASS ]
 Exit with status 4 if there are new findings (\fBnew\fR) or new findings of these classes.

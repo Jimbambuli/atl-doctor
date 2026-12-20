@@ -853,3 +853,17 @@ def test_mark_requests_the_window_image_only_with_shots(tmp_path, monkeypatch):
         assert (cap.root / "shots/01-Main-view.png").exists() is shot
     assert asked == [False, True]
     assert not (tmp_path / "cFalse/trees/shots").exists()
+
+
+def test_counter_writes_its_counts_on_sigterm(built, tmp_path):
+    """SIGTERM means stop: the counter writes its outputs and exits 0 (it used to die with -15 and no stub hits)."""
+    marks = tmp_path / "marks.tsv"
+    marks.write_text("")
+    watch = tmp_path / "watch"
+    watch.write_text("android.os.Foo\tbar\t\n")
+    p = subprocess.Popen([str(built / "atl-doctor-tracecount"), str(tmp_path / "trace.bin"), str(marks),
+                          str(tmp_path / "tr"), str(watch), "org.example."], stderr=subprocess.DEVNULL)
+    time.sleep(0.5)
+    p.send_signal(signal.SIGTERM)
+    assert p.wait(timeout=20) == 0
+    assert (tmp_path / "tr.counts").is_file()

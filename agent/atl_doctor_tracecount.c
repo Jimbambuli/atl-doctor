@@ -247,12 +247,21 @@ static void write_results(const char *out) {
 	fclose(fs);
 }
 
+static volatile sig_atomic_t terminated;
+static void on_term(int sig) { (void)sig; terminated = 1; }
+
 int main(int argc, char **argv) {
 	if (argc != 6) { fprintf(stderr, "usage: atl-doctor-tracecount TRACE MARKS OUTPREFIX WATCH APP_PREFIX\n"); return 2; }
 	// started by `record` in its own session: end with it, even when it is killed before it can touch .stop
 	pid_t parent = getppid();
 	prctl(PR_SET_PDEATHSIG, SIGTERM);
 	if (getppid() != parent) return 1;
+	// SIGTERM (the parent died, or someone ended the group) means "stop": write what was counted instead of
+	// dying with nothing, otherwise a still running app ends up without stub hits
+	struct sigaction sa = { .sa_handler = on_term };
+	sigemptyset(&sa.sa_mask);
+	sigaction(SIGTERM, &sa, NULL);
+	sigaction(SIGHUP, &sa, NULL);
 	marksfile = argv[2]; app_pfx = argv[5];
 	const char *out = argv[3];
 	mflag = need(calloc(MAXM, 1));
@@ -263,7 +272,7 @@ int main(int argc, char **argv) {
 	while (fd < 0) {
 		fd = open(argv[1], O_RDWR);
 		if (fd >= 0) break;
-		if (access(stoppath, F_OK) == 0) { fclose(fm); fclose(ft); write_results(out); return 0; }  // no trace at all
+		if (terminated || access(stoppath, F_OK) == 0) { fclose(fm); fclose(ft); write_results(out); return 0; }  // no trace at all
 		usleep(200000);
 	}
 	uint64_t cap = 32u << 20; uint8_t *buf = need(malloc(cap));
@@ -277,7 +286,7 @@ int main(int argc, char **argv) {
 		if (r > 0) { have += (uint64_t)r; pos += (uint64_t)r; }
 		else {
 			if (eof_seen) break;
-			if (access(stoppath, F_OK) == 0) eof_seen = 1;  // read once more, then end
+			if (terminated || access(stoppath, F_OK) == 0) eof_seen = 1;  // read once more, then end
 			else usleep(300000);
 		}
 		uint64_t hole = (pos > 65536 ? pos - 65536 : 0) & ~4095ull;

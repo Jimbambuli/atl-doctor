@@ -540,7 +540,8 @@ def _finish(cap: Capture, m, rc: int, stop: _Stop, steps_state: dict, count_proc
             _warn("tracecount did not finish in time; trace counts may be incomplete")
         counts = trace_dir / (TRACE_PREFIX + ".counts")
         if count_proc.returncode != 0 or not counts.is_file():
-            why = f"exit {count_proc.returncode}" if count_proc.returncode else "no counts written"
+            why = (f"ended by {_signal_name(count_proc.returncode)}" if count_proc.returncode < 0
+                   else f"exit {count_proc.returncode}" if count_proc.returncode else "no counts written")
             m.environment["tracecount"] = f"failed ({why}, see trace/tracecount.log): stub hits missing"
             _warn(f"tracecount failed ({why}); the report has no stub hits, see {trace_dir / 'tracecount.log'}")
 

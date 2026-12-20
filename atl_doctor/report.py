@@ -153,6 +153,9 @@ def run_summary(findings: list[Finding], status: int | None, signal: str | None,
     else:
         outcome = "ran to the end of the recording"
     d: dict = {"outcome": outcome, "first_crash_finding": reason}
+    site = crashes[0].details.get("site") if crashes else ""
+    if site:
+        d["crash_site"] = site
     if frames is not None:
         d["frames"] = frames
     return d
@@ -165,6 +168,8 @@ def _summary_lines(r: Report) -> list[str]:
     lines = [f"outcome: {d['outcome']}"]
     if d.get("first_crash_finding"):
         lines.append(f"first crash finding: {d['first_crash_finding']}")
+    if d.get("crash_site"):
+        lines.append(f"crash site: {d['crash_site']}")
     if "frames" in d:
         lines.append(f"frames drawn: {d['frames']}" + (" (the app never drew)" if d["frames"] == 0 else ""))
     return lines

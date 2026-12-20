@@ -531,6 +531,10 @@ The recorded input (see \fBINPUT RECORDINGS\fR).
 .TP
 .I memory.tsv
 Memory per phase.
+.TP
+.IR maps\-crash.txt ", " maps\-last.txt
+/proc/PID/maps when ATL's log showed \(lqFatal signal\(rq and at the last mark. When the log names a pc, rip or fault address
+after the fatal signal, the report puts it on a library and file offset (\(lqcrash site\(rq in the Run section).
 .PP
 Reports are written to standard output or to the file named by \fB\-o\fR.
 .SH SEE ALSO

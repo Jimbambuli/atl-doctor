@@ -11,6 +11,7 @@
   },
   "extras": {
     "run": {
+      "crash_site": "code 1",
       "first_crash_finding": "fatal signal SIGSEGV",
       "frames": 0,
       "outcome": "crashed (fatal signal SIGSEGV)"

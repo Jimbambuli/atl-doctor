@@ -1,6 +1,7 @@
 Run
   outcome: ended with exit status 10
   first crash finding: fatal signal SIGSEGV
+  crash site: code 1
   frames drawn: 0 (the app never drew)
 
 Environment

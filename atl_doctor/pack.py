@@ -29,7 +29,7 @@ NOTE = "SANITIZED.txt"
 # against the sources). Everything else is recorder bookkeeping (armed, tr.stop, tr.counts, watch.txt,
 # tracecount.log, kwin.log, ...) or raw material that was already turned into one of these files (logcat.txt).
 KEEP = re.compile(
-    r"manifest\.json|atl\.log|agent\.tsv|stubhits\.tsv|marks\.tsv|memory\.tsv|steps\.log|steps\.tsv|input\.jsonl|replay\.jsonl"
+    r"manifest\.json|atl\.log|agent\.tsv|stubhits\.tsv|marks\.tsv|memory\.tsv|maps-(?:crash|last)\.txt|steps\.log|steps\.tsv|input\.jsonl|replay\.jsonl"
     r"|trace/(?:stubs\.tsv|tr\.methods|tr\.callers|tr\.time|tr\.threads)"
     r"|trees/[^/]+\.xml|shots/[^/]+\.(?:png|origin)|perf/gfxinfo-[^/]+\.txt")
 BINARY = (".png",)

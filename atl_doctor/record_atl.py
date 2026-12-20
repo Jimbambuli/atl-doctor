@@ -18,7 +18,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
 
-from .capture import (AGENT, ATL_LOG, CONTROL, MARKS, SHOTS, STEPS_DATA, STEPS_LOG, STUB_HITS, TRACE_DIR, TREES, Capture,
+from .capture import (AGENT, ATL_LOG, CONTROL, MAPS_CRASH, MAPS_LAST, MARKS, SHOTS, STEPS_DATA, STEPS_LOG, STUB_HITS, TRACE_DIR, TREES, Capture,
                       Mark)
 from .env import (AGENT_LIB, INPUT_HELPER, TRACECOUNT, WHEEL_SHIM, Probe, find_helper, has_viewdump, jvmti_plugin, lib_dir,
                   probe_all, resolve)
@@ -187,6 +187,26 @@ def drain_control(cap: Capture, ctl: int, buf: bytearray, clock: Callable[[], in
         if not data:
             return new
         new += _handle_control(cap, data, buf, clock)
+
+
+def _save_maps(cap: Capture, pid: int, name: str) -> None:
+    """/proc/PID/maps to the capture (best effort: the process may already be gone); it lets a native crash be put on
+    a module and offset afterwards."""
+    try:
+        cap.path(name).write_bytes(Path(f"/proc/{pid}/maps").read_bytes())
+    except OSError:
+        pass
+
+
+def _fatal_in_log(path: Path, pos: int) -> tuple[int, bool]:
+    """(new read position, whether the bytes after POS contain "Fatal signal")."""
+    try:
+        with open(path, "rb") as f:
+            f.seek(pos)
+            data = f.read(1 << 20)
+    except OSError:
+        return pos, False
+    return pos + len(data), b"Fatal signal" in data
 
 
 def _memory(cap: Capture, pid: int, index: int | str) -> None:
@@ -492,7 +512,12 @@ def _record_loop(cap: Capture, proc: subprocess.Popen, stop: _Stop, ctl: int, tr
 
     threading.Thread(target=watch, daemon=True).start()
     pending: list[threading.Thread] = []  # tree/screenshot requests of the marks
+    log_pos, fatal_seen = 0, False
     while proc.poll() is None and stop.by is None and not steps_state.get("done"):
+        if memory and not fatal_seen:  # a "Fatal signal" line: take the maps while the process may still exist
+            log_pos, fatal_seen = _fatal_in_log(cap.path(ATL_LOG), log_pos)
+            if fatal_seen:
+                _save_maps(cap, proc.pid, MAPS_CRASH)
         if not cap.path(ARM_FILE).exists() and time.monotonic() - started >= ARM_AFTER_S:
             cap.path(ARM_FILE).touch()
         try:
@@ -504,6 +529,7 @@ def _record_loop(cap: Capture, proc: subprocess.Popen, stop: _Stop, ctl: int, tr
                 for mk in _handle_control(cap, os.read(ctl, 4096), buf):
                     if memory:
                         _memory(cap, proc.pid, mk.index)
+                        _save_maps(cap, proc.pid, MAPS_LAST)
                     if trees:
                         pending.append(_request_tree(cap, mk, session if shots else None, shots))
             except BlockingIOError:
